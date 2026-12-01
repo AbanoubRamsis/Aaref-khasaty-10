@@ -52,7 +52,8 @@ h1{font-family:var(--serif);font-weight:700;font-size:31px;margin:0;line-height:
 .av i{position:absolute;bottom:1px;inset-inline-end:1px;width:13px;height:13px;border-radius:50%;border:2.5px solid var(--card)}
 .info{flex:1;min-width:0}.name{font-weight:600;font-size:21px;line-height:1.3;overflow-wrap:anywhere}
 .meta{color:var(--mute);font-size:15px;font-weight:300}
-.days{text-align:center;line-height:1}.days b{font-family:var(--serif);font-size:34px;font-weight:700;display:block}.days span{font-size:13px;color:var(--mute);font-weight:300}
+.days{text-align:center;line-height:1}.days b{font-family:var(--serif);font-size:34px;font-weight:700;display:block}.days.long{min-width:84px;white-space:nowrap}.days.long b{font:600 20px/1.4 var(--sans)}.days.long span{font-size:14px;display:block}
+.days span{font-size:13px;color:var(--mute);font-weight:300}
 .bar{height:4px;border-radius:4px;background:var(--line);margin-top:14px;overflow:hidden}
 .bar div{height:100%;border-radius:4px;transform-origin:right;animation:grow 1s .3s cubic-bezier(.2,.7,.2,1) both}
 @keyframes grow{from{transform:scaleX(0)}}
@@ -164,6 +165,13 @@ function info(p){var f=+p.freq||0;
  if(f){var r=d/f;if(r>1){c='late';col='var(--late)'}else if(r>=.8){c='soon';col='var(--soon)'}}
  else{c='nof';col='var(--gold)'}
  return {d:d,f:f,c:c,col:col,pct:f?Math.min(100,d/f*100):0,txt:!f?'بلا ميعاد محدد':d>f?'تأخير '+nf(d-f)+' يومًا':'باقي '+nf(f-d)+' يومًا'}}
+var MON=['شهر','شهران','شهور','شهرًا'],DAY=['يوم','يومان','أيام','يومًا'];
+function unit(n,w){return n===1?w[0]:n===2?w[1]:n<=10?nf(n)+' '+w[2]:nf(n)+' '+w[3]}
+function ago(p){var f=info(p);if(f.d==null||f.d<=30)return null;
+ var a=new Date(p.last+'T00:00'),b=new Date(iso()+'T00:00'),m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();
+ function add(k){var dm=new Date(a.getFullYear(),a.getMonth()+k+1,0).getDate();return new Date(a.getFullYear(),a.getMonth()+k,Math.min(a.getDate(),dm))}
+ if(add(m)>b)m--;if(m<1)return null;return {m:m,d:Math.round((b-add(m))/864e5)}}
+function agoTxt(o){return unit(o.m,MON)+(o.d?' و'+unit(o.d,DAY):'')}
 function cmp(a,b){var x=info(a).d,y=info(b).d;return (y==null?-1:y)-(x==null?-1:x)}
 function srt(a,b){return S.cfg.sort==='abc'?a.name.localeCompare(b.name,'ar'):cmp(a,b)}
 function counts(){var c={ok:0,soon:0,late:0};S.p.forEach(function(p){if(!p.arch){var k=info(p).c;c[k==='late'?'late':k==='soon'?'soon':'ok']++}});return c}
@@ -173,7 +181,7 @@ function badge(){try{var n=counts().late;if(n&&navigator.setAppBadge)navigator.s
 function card(p,i){var f=info(p);
  return '<div class="card" data-go="#/p/'+p.id+'" style="animation-delay:'+(i*60)+'ms"><div class="row"><div class="av">'+esc([...p.name][0]||'·')+'<i style="background:'+f.col+'"></i></div>'
  +'<div class="info"><div class="name">'+esc(p.name)+'</div><div class="meta">'+(p.last?'آخر اعتراف: '+fd(p.last):f.txt)+'</div></div>'
- +'<div class="days"><b>'+(f.d==null?'—':nf(f.d))+'</b><span>يوم</span></div></div>'
+ +(ago(p)?'<div class="days long"><b>'+unit(ago(p).m,MON)+'</b>'+(ago(p).d?'<span>و'+unit(ago(p).d,DAY)+'</span>':'')+'</div>':'<div class="days"><b>'+(f.d==null?'—':nf(f.d))+'</b><span>يوم</span></div>')+'</div>'
  +'<div class="bar"><div style="width:'+f.pct+'%;background:'+f.col+'"></div></div>'
  +'<div class="foot"><span>'+(f.f?'المطلوب كل '+nf(f.f)+' يومًا':'بلا ميعاد')+'</span><span>'+(p.last?f.txt:'')+'</span></div></div>'}
 function setCnt(){var c=$('#cnt');if(c)c.textContent=nf(document.querySelectorAll('#list .card').length)}
@@ -199,7 +207,7 @@ function archived(){return '<div class="screen">'+top('المؤرشفون','','#
 function detail(id){var p=get(id);if(!p)return home();var f=info(p);
  return '<div class="screen">'+top(esc(p.name),'<button class="iconbtn" data-go="#/edit/'+id+'" aria-label="تعديل">'+IC.edit+'</button>','#/')
  +'<div class="hero"><div class="av big">'+esc([...p.name][0]||'·')+'<i style="background:'+f.col+'"></i></div><div class="meta">'+f.txt+(p.arch?' · مؤرشف':'')+'</div></div>'
- +'<div class="panel"><div class="kv"><span>آخر اعتراف</span><b>'+(p.last?fd(p.last):'—')+'</b></div><div class="kv"><span>مضى</span><b>'+(f.d==null?'—':nf(f.d)+' يومًا')+'</b></div><div class="kv"><span>المطلوب</span><b>'+(f.f?'كل '+nf(f.f)+' يومًا':'بلا ميعاد')+'</b></div></div>'
+ +'<div class="panel">'+(p.area?'<div class="kv"><span>المنطقة</span><b>'+esc(p.area)+'</b></div>':'')+'<div class="kv"><span>آخر اعتراف</span><b>'+(p.last?fd(p.last):'—')+'</b></div><div class="kv"><span>مضى</span><b>'+(f.d==null?'—':ago(p)?agoTxt(ago(p))+' ('+nf(f.d)+' يومًا)':nf(f.d)+' يومًا')+'</b></div><div class="kv"><span>المطلوب</span><b>'+(f.f?'كل '+nf(f.f)+' يومًا':'بلا ميعاد')+'</b></div></div>'
  +'<button class="today" data-act="today" data-id="'+id+'">سجّل اعتراف اليوم</button>'
  +'<div class="panel pd"><label class="f" for="dt">تعديل التاريخ يدويًا</label><div class="inl" style="margin-top:8px"><input class="in" type="date" id="dt" value="'+(p.last||iso())+'" max="'+iso()+'"><button class="btn" data-act="setdate" data-id="'+id+'">حفظ</button></div></div>'
  +'<button class="link" data-go="#/h/'+id+'"><span>سجل التواريخ ('+nf(p.hist.length)+')</span>'+IC.fwd+'</button>'
@@ -216,6 +224,7 @@ function edit(id){var p=id?get(id):null;if(id&&!p)return home();
  var q=p||{name:'',last:'',freq:S.cfg.freq,rule:[],note:'',arch:0},pre=[15,30,40,60,90,0];
  return '<div class="screen">'+top(p?'تعديل':'معترف جديد','',p?'#/p/'+id:'#/')
  +'<div class="panel pd"><label class="f" for="nm">الاسم أو الرمز</label><input class="in" id="nm" maxlength="40" value="'+esc(q.name)+'" placeholder="اسم أول أو رمز">'
+ +'<label class="f" for="ar">المنطقة (البلد)</label><input class="in" id="ar" maxlength="40" value="'+esc(q.area||'')+'" placeholder="اختياري — تظهر هنا فقط">'
  +'<label class="f" for="ld">تاريخ آخر اعتراف</label><input class="in" type="date" id="ld" max="'+iso()+'" value="'+q.last+'">'
  +'<label class="f" for="fr">التكرار المطلوب (بالأيام)</label><div class="chips">'+pre.map(function(v){return '<button type="button" class="chip" data-act="pf" data-v="'+v+'">'+(v?nf(v):'بدون')+'</button>'}).join('')+'</div><input class="in" type="number" id="fr" min="0" max="365" inputmode="numeric" value="'+(q.freq||'')+'" placeholder="اختياري">'
  +'<label class="f" for="ru">القانون الروحي</label><p class="hint">بند في كل سطر</p><textarea class="in" id="ru" placeholder="قراءة إنجيل يوميًا&#10;صوم الأربعاء والجمعة">'+esc(q.rule.join('\n'))+'</textarea>'
@@ -290,7 +299,7 @@ var A={
  hdel:function(t){var p=get(t.dataset.id);p.hist=p.hist.filter(function(d){return d!==t.dataset.d});p.last=p.hist[0]||'';p.mod=iso();save();route()},
  pf:function(t){$('#fr').value=+t.dataset.v||''},
  savep:function(t){var id=t.dataset.id,n=$('#nm').value.trim();if(!n)return toast('اكتب الاسم أو الرمز');
-  var p=id?get(id):{id:uid(),hist:[],arch:0};p.name=n;p.last=$('#ld').value||'';p.freq=Math.max(0,parseInt($('#fr').value,10)||0);
+  var p=id?get(id):{id:uid(),hist:[],arch:0};p.name=n;p.area=$('#ar').value.trim();p.last=$('#ld').value||'';p.freq=Math.max(0,parseInt($('#fr').value,10)||0);
   p.rule=$('#ru').value.split('\n').map(function(s){return s.trim()}).filter(Boolean);p.note=$('#nt').value.trim();p.mod=iso();
   if(p.last)addHist(p,p.last);if(!id)S.p.push(p);save();go('#/p/'+p.id)},
  arch:function(t){var p=get(t.dataset.id);p.arch=p.arch?0:1;p.mod=iso();save();toast(p.arch?'تمت الأرشفة':'أُلغيت الأرشفة');go('#/')},
