@@ -84,6 +84,7 @@ label.f{display:block;color:var(--gold);font-family:var(--serif);font-size:20px;
 .link{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--card);border:0;border-radius:22px;padding:16px 20px;margin-bottom:14px;color:var(--text);font:400 18px var(--sans);box-shadow:var(--shadow);cursor:pointer}
 .link svg{color:var(--gold)}
 .sec{font-family:var(--serif);font-size:21px;color:var(--gold);margin:14px 0 6px}
+.cnt{margin-inline-start:auto;align-self:center;color:var(--mute);font-size:15px;font-weight:300;white-space:nowrap}.cnt b{font-family:var(--serif);font-size:24px;color:var(--gold);font-weight:700;margin-inline-start:6px}
 .hint{color:var(--mute);font-size:14.5px;font-weight:300;margin:0 0 10px}
 .mini{background:none;border:0;color:var(--late);font:300 15px var(--sans);cursor:pointer}
 .toast{position:fixed;bottom:112px;left:50%;transform:translate(-50%,20px);background:var(--card);color:var(--text);border:1px solid var(--line);padding:12px 22px;border-radius:30px;font-size:16px;opacity:0;pointer-events:none;transition:.4s;box-shadow:var(--shadow);z-index:90;max-width:90vw;text-align:center}
@@ -164,6 +165,7 @@ function info(p){var f=+p.freq||0;
  else{c='nof';col='var(--gold)'}
  return {d:d,f:f,c:c,col:col,pct:f?Math.min(100,d/f*100):0,txt:!f?'بلا ميعاد محدد':d>f?'تأخير '+nf(d-f)+' يومًا':'باقي '+nf(f-d)+' يومًا'}}
 function cmp(a,b){var x=info(a).d,y=info(b).d;return (y==null?-1:y)-(x==null?-1:x)}
+function srt(a,b){return S.cfg.sort==='abc'?a.name.localeCompare(b.name,'ar'):cmp(a,b)}
 function counts(){var c={ok:0,soon:0,late:0};S.p.forEach(function(p){if(!p.arch){var k=info(p).c;c[k==='late'?'late':k==='soon'?'soon':'ok']++}});return c}
 function badge(){try{var n=counts().late;if(n&&navigator.setAppBadge)navigator.setAppBadge(n);else if(navigator.clearAppBadge)navigator.clearAppBadge()}catch(e){}}
 
@@ -174,7 +176,8 @@ function card(p,i){var f=info(p);
  +'<div class="days"><b>'+(f.d==null?'—':nf(f.d))+'</b><span>يوم</span></div></div>'
  +'<div class="bar"><div style="width:'+f.pct+'%;background:'+f.col+'"></div></div>'
  +'<div class="foot"><span>'+(f.f?'المطلوب كل '+nf(f.f)+' يومًا':'بلا ميعاد')+'</span><span>'+(p.last?f.txt:'')+'</span></div></div>'}
-function rows(q,arch){var a=S.p.filter(function(p){return !!p.arch===!!arch&&(!q||p.name.indexOf(q)>=0)}).sort(cmp);
+function setCnt(){var c=$('#cnt');if(c)c.textContent=nf(document.querySelectorAll('#list .card').length)}
+function rows(q,arch){var a=S.p.filter(function(p){return !!p.arch===!!arch&&(!q||p.name.indexOf(q)>=0)}).sort(srt);
  return a.length?a.map(card).join(''):'<div class="empty">'+(q?'لا يوجد من يطابق البحث':arch?'لا يوجد مؤرشفون':'ابدأ بإضافة أول معترف')+'</div>'}
 function top(t,right,back){return '<div class="top"><button class="iconbtn" data-go="'+back+'" aria-label="رجوع">'+IC.back+'</button><h2>'+t+'</h2>'+(right||'')+'</div>'}
 
@@ -183,7 +186,7 @@ function home(){var c=counts(),d=new Date().toLocaleDateString('ar-EG',{weekday:
  +'<p class="sub">'+d+'</p><label class="search">'+IC.search+'<input id="q" type="search" placeholder="ابحث بالاسم أو الرمز" autocomplete="off"></label>'
  +'<div class="status"><span><i class="dot" style="background:var(--ok)"></i>'+nf(c.ok)+' في الميعاد</span><span><i class="dot" style="background:var(--soon)"></i>'+nf(c.soon)+' يقترب</span><span><i class="dot" style="background:var(--late)"></i>'+nf(c.late)+' متأخر</span></div>'
  +'<button class="follow" data-go="#/follow"><span class="l">'+IC.bell+'<span>محتاجين متابعة<small>عدّى ميعاد اعترافهم</small></span></span><span style="display:flex;align-items:center"><span class="n">'+nf(c.late)+'</span>'+IC.fwd+'</span></button>'
- +'<div class="lbl">الأقدم اعترافًا</div><div id="list">'+rows('',false)+'</div>'
+ +'<div class="chips" style="margin-bottom:14px"><button class="chip '+(S.cfg.sort==='abc'?'':'on')+'" data-act="sort" data-v="old">الأقدم اعترافًا</button><button class="chip '+(S.cfg.sort==='abc'?'on':'')+'" data-act="sort" data-v="abc">أبجديًا</button><span class="cnt">عدد المعترفين<b id="cnt">'+nf(S.p.filter(function(p){return !p.arch}).length)+'</b></span></div><div id="list">'+rows('',false)+'</div>'
  +(arch?'<button class="link" data-go="#/archived"><span>المؤرشفون ('+nf(arch)+')</span>'+IC.fwd+'</button>':'')
  +'<button class="fab" data-go="#/new" aria-label="إضافة معترف">'+IC.plus+'</button></div>'}
 
@@ -278,6 +281,7 @@ async function bioAuth(){try{await navigator.credentials.get({publicKey:{challen
 
 /* ---------- actions ---------- */
 var A={
+ sort:function(t){S.cfg.sort=t.dataset.v;save();document.querySelectorAll('[data-act=sort]').forEach(function(c){c.classList.toggle('on',c.dataset.v===t.dataset.v)});$('#list').innerHTML=rows($('#q').value.trim(),false);setCnt()},
  theme:function(){S.cfg.theme=S.cfg.theme==='dark'?'light':'dark';save();applyTheme();route()},
  th:function(t){S.cfg.theme=t.dataset.v;save();applyTheme();route()},
  today:function(t){var p=get(t.dataset.id);p.last=iso();addHist(p,p.last);p.mod=iso();save();route();$('.today').classList.add('pulse');toast('تم تسجيل اعتراف اليوم')},
@@ -310,7 +314,7 @@ async function doImport(f){var txt=await f.text(),r=await ask({t:'استيراد
 document.addEventListener('click',function(e){var k=e.target.closest('[data-k]');if(k)return key_(k.dataset.k);
  var t=e.target.closest('[data-go],[data-act]');if(!t)return;
  if(t.dataset.act)A[t.dataset.act](t);else go(t.dataset.go)});
-document.addEventListener('input',function(e){if(e.target.id==='q')$('#list').innerHTML=rows(e.target.value.trim(),false)});
+document.addEventListener('input',function(e){if(e.target.id==='q'){$('#list').innerHTML=rows(e.target.value.trim(),false);setCnt()}});
 document.addEventListener('change',function(e){
  if(e.target.id==='df'){S.cfg.freq=Math.max(0,parseInt(e.target.value,10)||0);save()}
  if(e.target.id==='imp'&&e.target.files[0]){doImport(e.target.files[0]);e.target.value=''}});
