@@ -86,6 +86,7 @@ label.f{display:block;color:var(--gold);font-family:var(--serif);font-size:20px;
 .link svg{color:var(--gold)}
 .sec{font-family:var(--serif);font-size:21px;color:var(--gold);margin:14px 0 6px}
 .cnt{margin-inline-start:auto;align-self:center;color:var(--mute);font-size:15px;font-weight:300;white-space:nowrap}.cnt b{font-family:var(--serif);font-size:24px;color:var(--gold);font-weight:700;margin-inline-start:6px}
+.sim{margin:-4px 0 12px}.simi{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:14px;padding:10px 14px;margin-bottom:8px;font:400 17px var(--sans);cursor:pointer;text-align:right}.simi small{color:var(--mute);font-weight:300;font-size:14px}
 .hint{color:var(--mute);font-size:14.5px;font-weight:300;margin:0 0 10px}
 .mini{background:none;border:0;color:var(--late);font:300 15px var(--sans);cursor:pointer}
 .toast{position:fixed;bottom:112px;left:50%;transform:translate(-50%,20px);background:var(--card);color:var(--text);border:1px solid var(--line);padding:12px 22px;border-radius:30px;font-size:16px;opacity:0;pointer-events:none;transition:.4s;box-shadow:var(--shadow);z-index:90;max-width:90vw;text-align:center}
@@ -172,6 +173,10 @@ function ago(p){var f=info(p);if(f.d==null||f.d<=30)return null;
  function add(k){var dm=new Date(a.getFullYear(),a.getMonth()+k+1,0).getDate();return new Date(a.getFullYear(),a.getMonth()+k,Math.min(a.getDate(),dm))}
  if(add(m)>b)m--;if(m<1)return null;return {m:m,d:Math.round((b-add(m))/864e5)}}
 function agoTxt(o){return unit(o.m,MON)+(o.d?' و'+unit(o.d,DAY):'')}
+function norm(s){return String(s).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').toLowerCase().trim()}
+function sims(q,selfId){q=norm(q);if(q.length<2)return '';
+ var a=S.p.filter(function(p){var n=norm(p.name);return p.id!==selfId&&(n.indexOf(q)>=0||(n.length>=2&&q.indexOf(n)>=0))}).slice(0,5);
+ return a.length?'<div class="sim"><div class="hint">مسجّلون بأسماء مشابهة:</div>'+a.map(function(p){return '<button type="button" class="simi" data-go="#/p/'+p.id+'"><span>'+esc(p.name)+(p.arch?' <small>(مؤرشف)</small>':'')+(p.area?' <small>· '+esc(p.area)+'</small>':'')+'</span><small>'+(p.last?fd(p.last):'')+'</small></button>'}).join('')+'</div>':''}
 function cmp(a,b){var x=info(a).d,y=info(b).d;return (y==null?-1:y)-(x==null?-1:x)}
 function srt(a,b){return S.cfg.sort==='abc'?a.name.localeCompare(b.name,'ar'):cmp(a,b)}
 function counts(){var c={ok:0,soon:0,late:0};S.p.forEach(function(p){if(!p.arch){var k=info(p).c;c[k==='late'?'late':k==='soon'?'soon':'ok']++}});return c}
@@ -223,7 +228,7 @@ function hist(id){var p=get(id);if(!p)return home();
 function edit(id){var p=id?get(id):null;if(id&&!p)return home();
  var q=p||{name:'',last:'',freq:S.cfg.freq,rule:[],note:'',arch:0},pre=[15,30,40,60,90,0];
  return '<div class="screen">'+top(p?'تعديل':'معترف جديد','',p?'#/p/'+id:'#/')
- +'<div class="panel pd"><label class="f" for="nm">الاسم أو الرمز</label><input class="in" id="nm" maxlength="40" value="'+esc(q.name)+'" placeholder="اسم أول أو رمز">'
+ +'<div class="panel pd"><label class="f" for="nm">الاسم أو الرمز</label><input class="in" id="nm" data-id="'+(id||'')+'" maxlength="40" value="'+esc(q.name)+'" placeholder="اسم أول أو رمز" autocomplete="off">'+'<div id="sim">'+sims(q.name,id)+'</div>'
  +'<label class="f" for="ar">المنطقة (البلد)</label><input class="in" id="ar" maxlength="40" value="'+esc(q.area||'')+'" placeholder="اختياري — تظهر هنا فقط">'
  +'<label class="f" for="ld">تاريخ آخر اعتراف</label><input class="in" type="date" id="ld" max="'+iso()+'" value="'+q.last+'">'
  +'<label class="f" for="fr">التكرار المطلوب (بالأيام)</label><div class="chips">'+pre.map(function(v){return '<button type="button" class="chip" data-act="pf" data-v="'+v+'">'+(v?nf(v):'بدون')+'</button>'}).join('')+'</div><input class="in" type="number" id="fr" min="0" max="365" inputmode="numeric" value="'+(q.freq||'')+'" placeholder="اختياري">'
@@ -298,7 +303,8 @@ var A={
  hadd:function(t){var v=$('#hd').value,p=get(t.dataset.id);if(!v||v>iso())return toast('تاريخ غير صالح');addHist(p,v);p.last=p.hist[0];p.mod=iso();save();route()},
  hdel:function(t){var p=get(t.dataset.id);p.hist=p.hist.filter(function(d){return d!==t.dataset.d});p.last=p.hist[0]||'';p.mod=iso();save();route()},
  pf:function(t){$('#fr').value=+t.dataset.v||''},
- savep:function(t){var id=t.dataset.id,n=$('#nm').value.trim();if(!n)return toast('اكتب الاسم أو الرمز');
+ savep:async function(t){var id=t.dataset.id,n=$('#nm').value.trim();if(!n)return toast('اكتب الاسم أو الرمز');
+  if(!id){var dup=S.p.find(function(x){return norm(x.name)===norm(n)});if(dup){var r=await ask({t:'الاسم مسجّل بالفعل',x:'يوجد «'+esc(dup.name)+'»'+(dup.arch?' (مؤرشف)':'')+'. هل تضيفه كشخص جديد؟',ok:'أضِف رغم ذلك'});if(!r)return}}
   var p=id?get(id):{id:uid(),hist:[],arch:0};p.name=n;p.area=$('#ar').value.trim();p.last=$('#ld').value||'';p.freq=Math.max(0,parseInt($('#fr').value,10)||0);
   p.rule=$('#ru').value.split('\n').map(function(s){return s.trim()}).filter(Boolean);p.note=$('#nt').value.trim();p.mod=iso();
   if(p.last)addHist(p,p.last);if(!id)S.p.push(p);save();go('#/p/'+p.id)},
@@ -323,7 +329,7 @@ async function doImport(f){var txt=await f.text(),r=await ask({t:'استيراد
 document.addEventListener('click',function(e){var k=e.target.closest('[data-k]');if(k)return key_(k.dataset.k);
  var t=e.target.closest('[data-go],[data-act]');if(!t)return;
  if(t.dataset.act)A[t.dataset.act](t);else go(t.dataset.go)});
-document.addEventListener('input',function(e){if(e.target.id==='q'){$('#list').innerHTML=rows(e.target.value.trim(),false);setCnt()}});
+document.addEventListener('input',function(e){if(e.target.id==='nm')$('#sim').innerHTML=sims(e.target.value,e.target.dataset.id);if(e.target.id==='q'){$('#list').innerHTML=rows(e.target.value.trim(),false);setCnt()}});
 document.addEventListener('change',function(e){
  if(e.target.id==='df'){S.cfg.freq=Math.max(0,parseInt(e.target.value,10)||0);save()}
  if(e.target.id==='imp'&&e.target.files[0]){doImport(e.target.files[0]);e.target.value=''}});
